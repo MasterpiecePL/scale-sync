@@ -63,6 +63,13 @@ integration). BMR always uses the Schofield (WHO) equation.
 Turn off Zepp Life's weight writing in Health Connect (App permissions → Zepp Life) so
 weigh-ins don't show up twice.
 
+## Sharing the scale
+
+The app keeps one person's weigh-ins. If others use the scale, set **Only save my weight** to a
+range around your own weight: anything outside it is ignored. It can't tell apart people whose
+weights are both in the range. A wrong weigh-in can be deleted from its card, which also removes
+it from Health Connect.
+
 ## How it works
 
 - `core/drivers/` has one driver per scale family. A driver says whether an advertisement is

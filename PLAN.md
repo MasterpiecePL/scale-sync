@@ -36,6 +36,8 @@ Body Composition Scale 2).
 - Scales without a stable flag count as stable after the weight holds within 0.1 kg for 2 s;
   weight-only scales save 5 s after that (Mi BCS keeps its 20 s wait for impedance).
 - The history CSV gained a trailing `scale` column (driver id). Old rows default to the Mi BCS.
+- One owner per phone: an optional weight range drops other people's frames before the detector.
+  Off by default.
 - Each step is its own branch and PR against `main`; later PRs include earlier commits until
   those merge, so merge in order.
 - OKOK/Chipsea is weight-only: the "r1" field other projects publish as impedance is a constant

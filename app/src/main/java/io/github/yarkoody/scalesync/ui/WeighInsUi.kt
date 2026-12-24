@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -25,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,9 +76,18 @@ private fun num(v: Float, digits: Int = 1) = String.format(Locale.US, "%.${digit
  * older ones show weight and body fat and expand on tap.
  */
 @Composable
-fun WeighInCard(w: WeighIn, previous: WeighIn?, startExpanded: Boolean) {
+fun WeighInCard(w: WeighIn, previous: WeighIn?, startExpanded: Boolean, onDelete: () -> Unit) {
+    var confirming by rememberSaveable(w.sessionId) { mutableStateOf(false) }
     var expanded by rememberSaveable(w.sessionId) { mutableStateOf(startExpanded) }
     val m = w.metrics
+    if (confirming) AlertDialog(
+        onDismissRequest = { confirming = false },
+        title = { Text("Delete this weigh-in?") },
+        text = { Text("${num(m.weightKg, 2)} kg, ${DAY.format(w.time)} ${CLOCK.format(w.time)}. " +
+            "It is removed here and from Health Connect. This can't be undone.") },
+        confirmButton = { TextButton(onClick = { confirming = false; onDelete() }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+    )
     Card(
         modifier = Modifier.fillMaxWidth().animateContentSize().clickable { expanded = !expanded },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -121,6 +132,9 @@ fun WeighInCard(w: WeighIn, previous: WeighIn?, startExpanded: Boolean) {
                     Text("$it Ω", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+            if (expanded) TextButton(onClick = { confirming = true }, modifier = Modifier.align(Alignment.End)) {
+                Text("Delete", color = MaterialTheme.colorScheme.error)
             }
         }
     }

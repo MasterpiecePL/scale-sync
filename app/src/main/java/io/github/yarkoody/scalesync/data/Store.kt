@@ -8,6 +8,7 @@ import io.github.yarkoody.scalesync.core.ScaleDriver
 import io.github.yarkoody.scalesync.core.Profile
 import io.github.yarkoody.scalesync.core.Sex
 import io.github.yarkoody.scalesync.core.WeighInDetector
+import io.github.yarkoody.scalesync.core.WeightRange
 import java.time.LocalDate
 
 /** Small settings + detector state, kept in SharedPreferences so a cold-started receiver sees it. */
@@ -38,6 +39,20 @@ class Store(context: Context) {
                     putString("sex", v.sex.name)
                     putString("algorithm", v.algorithm.name)
                 }
+            }.commit()
+        }
+
+    /** Only weights inside this are saved; null saves every weigh-in. */
+    var weightRange: WeightRange?
+        get() {
+            val min = p.getFloat("range_min", 0f)
+            val max = p.getFloat("range_max", 0f)
+            return if (min > 0f && max > min) WeightRange(min, max) else null
+        }
+        set(v) {
+            p.edit().apply {
+                if (v == null) { remove("range_min"); remove("range_max") }
+                else { putFloat("range_min", v.minKg); putFloat("range_max", v.maxKg) }
             }.commit()
         }
 

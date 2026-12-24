@@ -46,6 +46,9 @@ object Processor {
         val now = System.currentTimeMillis()
         _live.value = LiveReading(frame, driver, now)
 
+        // Someone else on the scale. Dropped before the detector so it can't touch the owner's session.
+        store.weightRange?.let { if (frame.weightKg !in it) return }
+
         val delay = if (driver.capabilities.hasImpedance) WeighInDetector.WEIGHT_ONLY_DELAY_MS
         else WeighInDetector.WEIGHT_ONLY_SCALE_DELAY_MS
         val action = synchronized(this) {
@@ -122,6 +125,21 @@ object Processor {
         if (count > 0) _historyVersion.value++
         if (failed > 0) SyncWorker.schedule(context)
         return count
+    }
+
+    /**
+     * Deletes a weigh-in from Health Connect and then from the app. Returns false, leaving the
+     * app's copy in place so it can be retried, if Health Connect could not be updated.
+     */
+    suspend fun delete(context: Context, w: WeighIn): Boolean {
+        val removed = runCatching { HealthConnectWriter.delete(context, w) }
+            .onFailure { Log.w(TAG, "Health Connect delete failed", it) }
+            .getOrDefault(false)
+        // A weigh-in that never reached Health Connect only exists here.
+        if (!removed && w.syncedToHealthConnect) return false
+        History(context).delete(w.sessionId)
+        _historyVersion.value++
+        return true
     }
 
     /** Recomputes composition for stored weigh-ins after the profile changes, and re-syncs them. */

@@ -47,6 +47,11 @@ class History(context: Context) {
         write(all().map { if (it.sessionId == sessionId) it.copy(syncedToHealthConnect = true) else it })
     }
 
+    @Synchronized
+    fun delete(sessionId: Long) {
+        write(all().filterNot { it.sessionId == sessionId })
+    }
+
     fun file(): File = file
 
     private fun write(rows: List<WeighIn>) {

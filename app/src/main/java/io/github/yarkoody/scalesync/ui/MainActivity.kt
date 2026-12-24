@@ -68,6 +68,7 @@ import io.github.yarkoody.scalesync.core.Algorithm
 import io.github.yarkoody.scalesync.core.Profile
 import io.github.yarkoody.scalesync.core.ScaleDriver
 import io.github.yarkoody.scalesync.core.Sex
+import io.github.yarkoody.scalesync.core.WeightRange
 import io.github.yarkoody.scalesync.data.History
 import io.github.yarkoody.scalesync.data.Store
 import io.github.yarkoody.scalesync.data.WeighIn
@@ -107,6 +108,7 @@ private fun App(padding: PaddingValues) {
     val scope = rememberCoroutineScope()
 
     var profile by remember { mutableStateOf(store.profile) }
+    var weightRange by remember { mutableStateOf(store.weightRange) }
     var address by remember { mutableStateOf(store.scaleAddress) }
     var driver by remember { mutableStateOf(store.driver) }
     var btGranted by remember { mutableStateOf(ScaleScanner.hasPermissions(context)) }
@@ -155,7 +157,7 @@ private fun App(padding: PaddingValues) {
         item { Text("Scale Sync", style = MaterialTheme.typography.headlineMedium) }
 
         item {
-            LiveCard(live?.takeIf { (System.currentTimeMillis() - it.atMs) / 1000 <= 60 }, driver)
+            LiveCard(live?.takeIf { (System.currentTimeMillis() - it.atMs) / 1000 <= 60 }, driver, weightRange)
         }
 
         message?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
@@ -214,8 +216,18 @@ private fun App(padding: PaddingValues) {
             }
             item { TrendCard(history) }
             itemsIndexed(history, key = { _, w -> w.sessionId }) { i, w ->
-                WeighInCard(w, previous = history.getOrNull(i + 1), startExpanded = i == 0)
+                WeighInCard(w, previous = history.getOrNull(i + 1), startExpanded = i == 0) {
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { Processor.delete(context, w) }
+                        message = if (ok) "Weigh-in deleted."
+                        else "Couldn't delete it from Health Connect. Check the app's permissions and try again."
+                    }
+                }
             }
+        }
+
+        if (address != null) item {
+            WeightRangeCard(weightRange) { r -> store.weightRange = r; weightRange = r }
         }
 
         if (profile != null) item {
@@ -248,7 +260,7 @@ private fun App(padding: PaddingValues) {
 }
 
 @Composable
-private fun LiveCard(reading: LiveReading?, driver: ScaleDriver?) {
+private fun LiveCard(reading: LiveReading?, driver: ScaleDriver?, range: WeightRange?) {
     val frame = reading?.frame
     val paired = driver != null
     val measuresComposition = driver?.capabilities?.hasImpedance == true
@@ -262,6 +274,8 @@ private fun LiveCard(reading: LiveReading?, driver: ScaleDriver?) {
             } else {
                 Text(String.format(Locale.US, "%.2f kg", frame.weightKg), fontSize = 48.sp, fontWeight = FontWeight.Bold)
                 Text(when {
+                    range != null && frame.stable != false && frame.weightKg !in range ->
+                        "Outside your range (${range.label()}). Not saved."
                     frame.removed -> "Done"
                     frame.impedance != null -> "Measured. Saving…"
                     frame.stable == true && measuresComposition -> "Measuring body composition…"

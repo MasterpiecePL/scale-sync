@@ -51,7 +51,7 @@ object HealthConnectWriter {
         val zone = ZoneId.systemDefault().rules.getOffset(time)
         val m = w.metrics
         val device = Device(type = Device.TYPE_SCALE, manufacturer = w.driver.manufacturer, model = w.driver.model)
-        fun meta(kind: String) = Metadata.autoRecorded(device, "scalesync-$kind-${w.sessionId}", w.version)
+        fun meta(kind: String) = Metadata.autoRecorded(device, clientId(kind, w), w.version)
 
         val records = buildList<Record> {
             add(WeightRecord(time, zone, Mass.kilograms(m.weightKg.toDouble()), meta("weight")))
@@ -68,4 +68,30 @@ object HealthConnectWriter {
         client.insertRecords(records)
         return true
     }
+
+    /**
+     * Deletes everything [write] stored for this weigh-in, by the same client ids. Returns false
+     * if Health Connect is missing or no longer lets the app change its weight records.
+     */
+    suspend fun delete(context: Context, w: WeighIn): Boolean {
+        if (!isAvailable(context)) return false
+        val client = HealthConnectClient.getOrCreate(context)
+        val granted = client.permissionController.getGrantedPermissions()
+        if (HealthPermission.getWritePermission(WeightRecord::class) !in granted) return false
+        val kinds = listOf(
+            "weight" to WeightRecord::class,
+            "fat" to BodyFatRecord::class,
+            "water" to BodyWaterMassRecord::class,
+            "bone" to BoneMassRecord::class,
+            "lean" to LeanBodyMassRecord::class,
+            "bmr" to BasalMetabolicRateRecord::class,
+        )
+        for ((kind, type) in kinds) {
+            if (HealthPermission.getWritePermission(type) !in granted) continue
+            client.deleteRecords(type, recordIdsList = emptyList(), clientRecordIdsList = listOf(clientId(kind, w)))
+        }
+        return true
+    }
+
+    private fun clientId(kind: String, w: WeighIn) = "scalesync-$kind-${w.sessionId}"
 }
